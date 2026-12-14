@@ -31,10 +31,10 @@ input{font:inherit;color:#1d1b2e;background:#f6f4ff;border:1px solid #e6e3f5;bor
 </style></head><body>
 <div id="st">⏳ Đang tải...</div><div id="app"></div><div id="toast"></div>
 <script>
-// ====== CÀI ĐẶT: dán link Google Apps Script và mật khẩu của bạn vào 2 dòng dưới ======
-var APP_URL = 'https://script.google.com/macros/s/AKfycbyfvVfmRXw0SQroIQXQ0QN6nxXrrytxnEqJbbfq22HrKX0yfOWsQtijeDfnux1BXIk/exec';
-var SECRET = 'Ilove9c.';   // phải GIỐNG hệt SECRET trong Code.gs
-// =====================================================================================
+var APP_URL = '', SECRET = '', loginErr = '';
+try { var cn = JSON.parse(localStorage.getItem('lq_conn')); if (cn) { APP_URL = cn.u || ''; SECRET = cn.k || ''; } } catch (e) {}
+function saveConn() { try { localStorage.setItem('lq_conn', JSON.stringify({u: APP_URL, k: SECRET})); } catch (e) {} }
+function logout() { SECRET = ''; S = null; ready = false; saveConn(); }
 
 var S = null, edit = false, ready = false, dirty = false, busy = false, tm = null, tt = null;
 function def() {
@@ -62,7 +62,7 @@ function dt(d) { return S.log[d] || []; }
 function inArr(a, v) { for (var i = 0; i < a.length; i++) if (a[i] === v) return i; return -1; }
 function flat() { var o = []; for (var k in S.log) if (S.log.hasOwnProperty(k)) o = o.concat(S.log[k]); return o; }
 function lvl() { return Math.floor(flat().length * 10 / 100) + 1; }
-function findCat(id) { for (var i = 0; i < S.cats.length; i++) if (S.cats[i].id === id) return S.cats[i]; return null; }
+function findCat(id) { if (!S) return null; for (var i = 0; i < S.cats.length; i++) if (S.cats[i].id === id) return S.cats[i]; return null; }
 function streak() {
   var n = 0, miss = 0, d = new Date(), i;
   if (dt(key(d)).length >= 3) n++;
@@ -94,9 +94,10 @@ function req(method, url, body, cb) {
 }
 function setStatus(m) { $('st').innerHTML = m; }
 function load(silent) {
-  if (APP_URL.indexOf('http') !== 0) { S = def(); ready = false; setStatus('⚠️ Chưa gắn link'); render(); return; }
+  if (APP_URL.indexOf('http') !== 0 || !SECRET) { ready = false; render(); return; }
   if (!silent) setStatus('⏳ Đang tải...');
   req('GET', APP_URL + '?key=' + encodeURIComponent(SECRET) + '&t=' + new Date().getTime(), null, function (r) {
+    if (r && r.error === 'key') { logout(); loginErr = 'Sai mật khẩu, hãy nhập lại.'; render(); return; }
     if (r && r.ok) {
       S = r.data && r.data.cats ? r.data : def();
       if (!S.log) S.log = {};
@@ -114,16 +115,27 @@ function flush() {
   req('POST', APP_URL, JSON.stringify({key: SECRET, data: S}), function (r) {
     busy = false;
     if (r && r.ok) { if (dirty) { setStatus('⏳ Đang lưu...'); flush(); } else setStatus('✅ Đã lưu'); }
+    else if (r && r.error === 'key') { logout(); loginErr = 'Mật khẩu đã thay đổi, hãy nhập lại.'; render(); }
     else { dirty = true; setStatus('⚠️ Chưa lưu được, thử lại...'); clearTimeout(tm); tm = setTimeout(flush, 5000); }
   });
 }
 
 // ---------- Giao diện ----------
+function renderLogin() {
+  setStatus('🔒 Cần đăng nhập');
+  $('app').innerHTML = '<div class="card"><h3>🔒 Kết nối</h3><div class="mu s">Nhập 1 lần trên mỗi thiết bị. Thông tin chỉ lưu trong trình duyệt của thiết bị này.</div>' +
+    (loginErr ? '<div class="min" style="background:#fde8e8;color:#b91c1c">' + loginErr + '</div>' : '') +
+    '<input id="lu" placeholder="Link Google Apps Script (đuôi /exec)" value="' + esc(APP_URL) + '" style="width:100%;margin-top:10px">' +
+    '<input id="lk" type="password" placeholder="Mật khẩu" style="width:100%;margin-top:8px">' +
+    '<button class="btn p" style="width:100%;margin-top:10px" data-a="login">Kết nối</button></div>';
+}
 function render() {
+  if (APP_URL.indexOf('http') !== 0 || !SECRET) { renderLogin(); return; }
+  if (!S) S = def();
   var tk = dt(today()), all = flat(), xp = all.length * 10, lv = lvl(), st = streak(), wk = weekXP(), done = tk.length, h = '', i, j, c, x, on, cx, ids;
   if (!ready) {
-    h += '<div class="card warn"><b>' + (APP_URL.indexOf('http') !== 0 ? 'Chưa gắn link Google Apps Script' : 'Chưa kết nối được tới Google Sheets') + '</b><div class="mu s">' +
-      (APP_URL.indexOf('http') !== 0 ? 'Mở file index.html, dán link vào dòng APP_URL ở đầu phần script.' : 'Kiểm tra mạng, link và mật khẩu SECRET. Dữ liệu sẽ không được lưu cho đến khi kết nối được.') +
+    h += '<div class="card warn"><b>' + 'Chưa kết nối được tới Google Sheets' + '</b><div class="mu s">' +
+      'Kiểm tra mạng, link và mật khẩu. Dữ liệu sẽ không được lưu cho đến khi kết nối được.' +
       '</div><button class="btn p" data-a="retry">Thử lại</button></div>';
   }
   h += '<div class="card hero"><div class="row"><div><div class="mu">Cấp độ</div><div class="big">Lv ' + lv + '</div></div><div class="r"><div class="big">🔥 ' + st + '</div><div class="mu">ngày liên tiếp</div></div></div>' +
@@ -151,7 +163,8 @@ function render() {
     h += '</div>';
   }
   if (edit) h += '<div class="card"><h3>➕ Thêm mục lớn</h3><div class="add"><input class="emo" id="ne" value="⭐"><input id="nn" placeholder="Tên mục (vd: Công việc)"><button class="btn p" data-a="addcat">Thêm</button></div></div>';
-  h += '<button class="btn ' + (edit ? 'p' : '') + '" style="width:100%" data-a="edit">' + (edit ? '✔ Xong chỉnh sửa' : '✏️ Chỉnh sửa mục và việc') + '</button>';
+  h += '<button class="btn ' + (edit ? 'p' : '') + '" style="width:100%" data-a="edit">' + (edit ? '✔ Xong chỉnh sửa' : '✏️ Chỉnh sửa mục và việc') + '</button>' +
+    '<button class="btn" style="width:100%;margin-top:8px" data-a="logout">🔒 Khóa app trên thiết bị này</button>';
   $('app').innerHTML = h;
 }
 function toast(m) {
@@ -179,6 +192,12 @@ document.addEventListener('click', function (e) {
   if (!b || b === document) return;
   var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), c = findCat(b.getAttribute('data-c')), d, l, i, lb, wb, v, k, n;
   if (a === 'retry') { load(); return; }
+  if (a === 'login') {
+    APP_URL = $('lu').value.replace(/\s/g, ''); SECRET = $('lk').value; loginErr = '';
+    if (APP_URL.indexOf('http') !== 0 || !SECRET) { loginErr = 'Nhập đủ link (bắt đầu bằng https) và mật khẩu.'; render(); return; }
+    saveConn(); load(); return;
+  }
+  if (a === 'logout') { logout(); render(); return; }
   if (!ready) { toast('Chưa kết nối, chưa thể thay đổi'); return; }
   if (a === 'tick') {
     d = today(); l = S.log[d] = S.log[d] || []; i = inArr(l, id);

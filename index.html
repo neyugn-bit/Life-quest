@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Life Quest</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{-webkit-box-sizing:border-box;box-sizing:border-box}
+body{margin:0;background:#f6f4ff;color:#1d1b2e;font:16px/1.4 -apple-system,Roboto,Arial,sans-serif}
+#app{max-width:560px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid #e6e3f5;border-radius:14px;padding:14px;margin-bottom:12px}
+.hero{background:#7c5cff;background:-webkit-linear-gradient(left,#7c5cff,#c05cff);background:linear-gradient(90deg,#7c5cff,#c05cff);color:#fff;border:0}
+.row{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;-webkit-box-align:center;-webkit-align-items:center;align-items:center}
+.big{font-size:26px;font-weight:bold}.r{text-align:right}.mu{color:#7a7894;font-size:13px}.hero .mu{color:#eee}.s{font-size:12px;margin-top:4px}
+.bar{height:10px;background:#e6e3f5;border-radius:9px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:#7c5cff;border-radius:9px}
+.hero .bar{background:rgba(0,0,0,.2)}.hero .bar i{background:#ffd84d}
+.min{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.2);font-size:14px}.min.ok{background:rgba(34,197,94,.45)}
+h3{margin:0;font-size:17px}
+.t{display:-webkit-box;display:-webkit-flex;display:flex}
+.task{-webkit-box-flex:1;-webkit-flex:1;flex:1;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #e6e3f5;border-radius:12px;padding:11px 12px;margin-top:8px}
+.task.on{background:#e6f9ed;border-color:#22c55e;color:#7a7894;text-decoration:line-through}
+.chk{display:inline-block;width:22px;height:22px;line-height:18px;text-align:center;border-radius:7px;border:2px solid #9a97b8;margin-right:10px;vertical-align:middle;color:#fff;font-size:14px}
+.on .chk{background:#22c55e;border-color:#22c55e}
+.x,.btn{font:inherit;border:1px solid #e6e3f5;background:#fff;color:#1d1b2e;border-radius:10px;padding:8px 11px;margin-top:8px;margin-left:6px}
+.btn{margin-left:0}.btn.p{background:#7c5cff;color:#fff;border-color:#7c5cff}
+input{font:inherit;color:#1d1b2e;background:#f6f4ff;border:1px solid #e6e3f5;border-radius:10px;padding:9px 10px;min-width:0}
+.add{display:-webkit-box;display:-webkit-flex;display:flex;margin-top:10px}.add input{-webkit-box-flex:1;-webkit-flex:1;flex:1;margin-right:6px}
+.emo{width:52px;text-align:center;-webkit-box-flex:0!important;-webkit-flex:none!important;flex:none!important}
+#st{position:fixed;top:6px;right:8px;font-size:12px;background:#1d1b2e;color:#fff;padding:4px 10px;border-radius:12px;opacity:.9}
+#toast{position:fixed;left:10%;right:10%;bottom:24px;text-align:center;background:#1d1b2e;color:#fff;padding:10px 16px;border-radius:20px;font-weight:bold;display:none}
+.fx{position:fixed;font-size:20px;pointer-events:none;-webkit-transition:all .7s;transition:all .7s}
+.warn{background:#fff4e5;border-color:#f59e0b}
+</style></head><body>
+<div id="st">⏳ Đang tải...</div><div id="app"></div><div id="toast"></div>
+<script>
+// ====== CÀI ĐẶT: dán link Google Apps Script và mật khẩu của bạn vào 2 dòng dưới ======
+var APP_URL = 'https://script.google.com/macros/s/AKfycbyfvVfmRXw0SQroIQXQ0QN6nxXrrytxnEqJbbfq22HrKX0yfOWsQtijeDfnux1BXIk/exec';
+var SECRET = 'RAR4xad13k$';   // phải GIỐNG hệt SECRET trong Code.gs
+// =====================================================================================
+
+var S = null, edit = false, ready = false, dirty = false, busy = false, tm = null, tt = null;
+function def() {
+  return {
+    reward: 'Một món ngon hoặc 1 buổi cafe',
+    log: {},
+    cats: [
+      {id:'c1',e:'🏃',n:'Luyện tập',tasks:[{id:'t1',t:'Vận động 20 phút'},{id:'t2',t:'Giãn cơ 5 phút'}]},
+      {id:'c2',e:'🥗',n:'Ăn uống',tasks:[{id:'t3',t:'Uống đủ nước'},{id:'t4',t:'Ăn rau hoặc trái cây'}]},
+      {id:'c3',e:'📚',n:'Học tập',tasks:[{id:'t5',t:'Học tập trung 25 phút'}]},
+      {id:'c4',e:'😴',n:'Giấc ngủ',tasks:[{id:'t6',t:'Đi ngủ đúng giờ'}]},
+      {id:'c5',e:'🧘',n:'Tinh thần',tasks:[{id:'t7',t:'Thiền hoặc viết nhật ký 5 phút'}]},
+      {id:'c6',e:'💰',n:'Tiền bạc',tasks:[{id:'t8',t:'Ghi lại chi tiêu'}]},
+      {id:'c7',e:'🎮',n:'Niềm vui',tasks:[{id:'t9',t:'Làm 1 điều mình thích'}]}
+    ]
+  };
+}
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function uid() { return Math.random().toString(36).slice(2, 8); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function today() { return key(new Date()); }
+function dt(d) { return S.log[d] || []; }
+function inArr(a, v) { for (var i = 0; i < a.length; i++) if (a[i] === v) return i; return -1; }
+function flat() { var o = []; for (var k in S.log) if (S.log.hasOwnProperty(k)) o = o.concat(S.log[k]); return o; }
+function lvl() { return Math.floor(flat().length * 10 / 100) + 1; }
+function findCat(id) { for (var i = 0; i < S.cats.length; i++) if (S.cats[i].id === id) return S.cats[i]; return null; }
+function streak() {
+  var n = 0, miss = 0, d = new Date(), i;
+  if (dt(key(d)).length >= 3) n++;
+  d.setDate(d.getDate() - 1);
+  for (i = 0; i < 400; i++) {
+    if (dt(key(d)).length >= 3) n++; else { miss++; if (miss > 1) break; }
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+function weekXP() {
+  var back = (new Date().getDay() + 6) % 7, n = 0, i, x;
+  for (i = 0; i <= back; i++) { x = new Date(); x.setDate(x.getDate() - i); n += dt(key(x)).length * 10; }
+  return n;
+}
+
+// ---------- Mạng: gửi / nhận dữ liệu qua Google Apps Script ----------
+function req(method, url, body, cb) {
+  var x = new XMLHttpRequest();
+  x.open(method, url, true);
+  if (body) x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+  x.onreadystatechange = function () {
+    if (x.readyState !== 4) return;
+    var r = null;
+    try { r = JSON.parse(x.responseText); } catch (e) {}
+    cb(r);
+  };
+  x.send(body || null);
+}
+function setStatus(m) { $('st').innerHTML = m; }
+function load(silent) {
+  if (APP_URL.indexOf('http') !== 0) { S = def(); ready = false; setStatus('⚠️ Chưa gắn link'); render(); return; }
+  if (!silent) setStatus('⏳ Đang tải...');
+  req('GET', APP_URL + '?key=' + encodeURIComponent(SECRET) + '&t=' + new Date().getTime(), null, function (r) {
+    if (r && r.ok) {
+      S = r.data && r.data.cats ? r.data : def();
+      if (!S.log) S.log = {};
+      ready = true; setStatus('✅ Đã đồng bộ'); render();
+    } else if (!silent) {
+      ready = false; if (!S) S = def();
+      setStatus('⚠️ Không tải được'); render();
+    }
+  });
+}
+function touch() { dirty = true; setStatus('⏳ Đang lưu...'); clearTimeout(tm); tm = setTimeout(flush, 700); }
+function flush() {
+  if (busy || !ready || !dirty) return;
+  busy = true; dirty = false;
+  req('POST', APP_URL, JSON.stringify({key: SECRET, data: S}), function (r) {
+    busy = false;
+    if (r && r.ok) { if (dirty) { setStatus('⏳ Đang lưu...'); flush(); } else setStatus('✅ Đã lưu'); }
+    else { dirty = true; setStatus('⚠️ Chưa lưu được, thử lại...'); clearTimeout(tm); tm = setTimeout(flush, 5000); }
+  });
+}
+
+// ---------- Giao diện ----------
+function render() {
+  var tk = dt(today()), all = flat(), xp = all.length * 10, lv = lvl(), st = streak(), wk = weekXP(), done = tk.length, h = '', i, j, c, x, on, cx, ids;
+  if (!ready) {
+    h += '<div class="card warn"><b>' + (APP_URL.indexOf('http') !== 0 ? 'Chưa gắn link Google Apps Script' : 'Chưa kết nối được tới Google Sheets') + '</b><div class="mu s">' +
+      (APP_URL.indexOf('http') !== 0 ? 'Mở file index.html, dán link vào dòng APP_URL ở đầu phần script.' : 'Kiểm tra mạng, link và mật khẩu SECRET. Dữ liệu sẽ không được lưu cho đến khi kết nối được.') +
+      '</div><button class="btn p" data-a="retry">Thử lại</button></div>';
+  }
+  h += '<div class="card hero"><div class="row"><div><div class="mu">Cấp độ</div><div class="big">Lv ' + lv + '</div></div><div class="r"><div class="big">🔥 ' + st + '</div><div class="mu">ngày liên tiếp</div></div></div>' +
+    '<div class="bar"><i style="width:' + (xp % 100) + '%"></i></div><div class="mu s">' + (xp % 100) + '/100 XP để lên cấp ' + (lv + 1) + '</div>' +
+    '<div class="min ' + (done >= 3 ? 'ok' : '') + '">' + (done >= 3 ? '✅ Đạt ngày tối thiểu, streak được giữ!' : '🎯 Làm thêm ' + (3 - done) + ' việc bất kỳ để giữ streak hôm nay') + '</div>' +
+    '<div class="mu s">🛡️ Lỡ 1 ngày vẫn được tha, không reset về 0</div></div>';
+  h += '<div class="card"><div class="row"><h3>👹 Boss tuần</h3><span class="mu">' + Math.min(wk, 300) + '/300 XP</span></div>' +
+    '<div class="bar"><i style="width:' + Math.min(100, wk / 3) + '%"></i></div>' +
+    '<div class="mu s">' + (wk >= 300 ? '🏆 Đã hạ boss! Nhận thưởng của bạn:' : 'Hạ boss để mở khóa phần thưởng:') + '</div>' +
+    '<input data-r="reward" value="' + esc(S.reward) + '" style="width:100%;margin-top:6px"></div>';
+  for (i = 0; i < S.cats.length; i++) {
+    c = S.cats[i]; ids = ','; cx = 0;
+    for (j = 0; j < c.tasks.length; j++) ids += c.tasks[j].id + ',';
+    for (j = 0; j < all.length; j++) if (ids.indexOf(',' + all[j] + ',') >= 0) cx += 10;
+    h += '<div class="card">';
+    if (edit) h += '<div class="add" style="margin-top:0"><input class="emo" data-r="ce" data-c="' + c.id + '" value="' + esc(c.e) + '"><input data-r="cn" data-c="' + c.id + '" value="' + esc(c.n) + '"><button class="x" style="margin-top:0" data-a="delcat" data-c="' + c.id + '">🗑</button></div>';
+    else h += '<div class="row"><h3>' + esc(c.e) + ' ' + esc(c.n) + '</h3><span class="mu">Lv ' + (Math.floor(cx / 50) + 1) + '</span></div>';
+    h += '<div class="bar"><i style="width:' + ((cx % 50) * 2) + '%"></i></div>';
+    for (j = 0; j < c.tasks.length; j++) {
+      x = c.tasks[j]; on = inArr(tk, x.id) >= 0;
+      h += '<div class="t"><button class="task ' + (on ? 'on' : '') + '" data-a="tick" data-id="' + x.id + '"><span class="chk">' + (on ? '✓' : '') + '</span>' + esc(x.t) + '</button>' +
+        (edit ? '<button class="x" data-a="deltask" data-c="' + c.id + '" data-id="' + x.id + '">✕</button>' : '') + '</div>';
+    }
+    if (edit) h += '<div class="add"><input id="nt-' + c.id + '" placeholder="Thêm việc mới..."><button class="btn p" data-a="addtask" data-c="' + c.id + '">+</button></div>';
+    h += '</div>';
+  }
+  if (edit) h += '<div class="card"><h3>➕ Thêm mục lớn</h3><div class="add"><input class="emo" id="ne" value="⭐"><input id="nn" placeholder="Tên mục (vd: Công việc)"><button class="btn p" data-a="addcat">Thêm</button></div></div>';
+  h += '<button class="btn ' + (edit ? 'p' : '') + '" style="width:100%" data-a="edit">' + (edit ? '✔ Xong chỉnh sửa' : '✏️ Chỉnh sửa mục và việc') + '</button>';
+  $('app').innerHTML = h;
+}
+function toast(m) {
+  var t = $('toast'); t.innerHTML = m; t.style.display = 'block';
+  clearTimeout(tt); tt = setTimeout(function () { t.style.display = 'none'; }, 1800);
+}
+function fx(el) {
+  var r = el.getBoundingClientRect(), i, s, a, d, em = ['✨', '⭐', '🎉'];
+  for (i = 0; i < 6; i++) {
+    s = document.createElement('span'); s.className = 'fx'; s.innerHTML = em[i % 3];
+    s.style.left = (r.left + 30) + 'px'; s.style.top = (r.top + r.height / 2) + 'px';
+    document.body.appendChild(s);
+    a = Math.random() * 6.28; d = 40 + Math.random() * 40;
+    (function (s, dx, dy) {
+      setTimeout(function () {
+        s.style.webkitTransform = s.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; s.style.opacity = 0;
+        setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 800);
+      }, 20);
+    })(s, Math.cos(a) * d, Math.sin(a) * d - 30);
+  }
+}
+document.addEventListener('click', function (e) {
+  var b = e.target;
+  while (b && b !== document && !(b.getAttribute && b.getAttribute('data-a'))) b = b.parentNode;
+  if (!b || b === document) return;
+  var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), c = findCat(b.getAttribute('data-c')), d, l, i, lb, wb, v, k, n;
+  if (a === 'retry') { load(); return; }
+  if (!ready) { toast('Chưa kết nối, chưa thể thay đổi'); return; }
+  if (a === 'tick') {
+    d = today(); l = S.log[d] = S.log[d] || []; i = inArr(l, id);
+    if (i >= 0) l.splice(i, 1);
+    else {
+      lb = lvl(); wb = weekXP(); l.push(id); fx(b);
+      if (wb < 300 && weekXP() >= 300) toast('🏆 Hạ boss tuần! Nhận: ' + esc(S.reward));
+      else if (lvl() > lb) toast('🎉 LÊN CẤP ' + lvl() + '!');
+      else if (l.length === 3) toast('🔥 Streak hôm nay đã giữ!');
+      else toast('+10 XP ✨');
+    }
+  } else if (a === 'edit') edit = !edit;
+  else if (a === 'deltask') { n = []; for (k = 0; k < c.tasks.length; k++) if (c.tasks[k].id !== id) n.push(c.tasks[k]); c.tasks = n; }
+  else if (a === 'delcat') { n = []; for (k = 0; k < S.cats.length; k++) if (S.cats[k].id !== c.id) n.push(S.cats[k]); S.cats = n; }
+  else if (a === 'addtask') { v = $('nt-' + c.id).value.replace(/^\s+|\s+$/g, ''); if (v) c.tasks.push({id: uid(), t: v}); }
+  else if (a === 'addcat') { v = $('nn').value.replace(/^\s+|\s+$/g, ''); if (v) S.cats.push({id: uid(), e: $('ne').value || '⭐', n: v, tasks: []}); }
+  touch(); render();
+});
+document.addEventListener('change', function (e) {
+  var t = e.target, r = t.getAttribute && t.getAttribute('data-r'), c;
+  if (!r || !ready) return;
+  c = findCat(t.getAttribute('data-c'));
+  if (r === 'reward') S.reward = t.value; else if (r === 'cn') c.n = t.value; else if (r === 'ce') c.e = t.value;
+  touch();
+});
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && ready && !dirty && !busy && !edit) load(true);
+});
+load();
+</script></body></html>
